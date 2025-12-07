@@ -718,6 +718,61 @@ pytest tests/test_spark.py -v
 - RAPIDS
 - NCCL
 
+---
+
+## Overfitting Prevention
+
+### Required Tests
+- Consistent metrics across all workers
+- Learning rate scaling validation
+- Global vs. local batch size impact tests
+- Synchronization correctness tests
+
+### Key Checks
+```python
+# Verify all workers see same validation metrics
+def validate_distributed(model, val_loader, world_size):
+    local_metrics = evaluate(model, val_loader)
+
+    # Gather metrics from all workers
+    all_metrics = [None] * world_size
+    dist.all_gather_object(all_metrics, local_metrics)
+
+    # Should be identical (same model, same data)
+    for i, metrics in enumerate(all_metrics):
+        assert abs(metrics['accuracy'] - local_metrics['accuracy']) < 0.001, \
+            f"Worker {i} has different metrics!"
+
+# Learning rate scaling check
+# When scaling batch size, scale LR proportionally
+effective_batch_size = batch_size * world_size * grad_accum
+lr_scale = effective_batch_size / base_batch_size
+scaled_lr = base_lr * lr_scale
+
+# Gradient synchronization test
+def test_gradient_sync(model, batch, world_size):
+    loss = model(batch).sum()
+    loss.backward()
+
+    # Get gradients
+    local_grads = [p.grad.clone() for p in model.parameters()]
+
+    # All-reduce
+    for grad in local_grads:
+        dist.all_reduce(grad, op=dist.ReduceOp.SUM)
+        grad /= world_size
+
+    # Should match model gradients
+    for p, expected in zip(model.parameters(), local_grads):
+        assert torch.allclose(p.grad, expected), "Gradient sync failed!"
+```
+
+### Distributed Training Overfitting Risks
+- Large batch size can hurt generalization
+- Workers may diverge without proper sync
+- Learning rate scaling crucial for large batches
+- Always validate on all workers, not just rank 0
+
 ## Status
 
 **NOT STARTED**
