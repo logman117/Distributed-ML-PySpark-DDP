@@ -1,0 +1,150 @@
+version: '3.8'
+
+services:
+  # Main distributed ML service
+  distributed-ml:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    image: distributed-ml:latest
+    container_name: distributed-ml
+    runtime: nvidia  # Enable GPU support
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - MASTER_ADDR=distributed-ml
+      - MASTER_PORT=29500
+      - WORLD_SIZE=1
+      - RANK=0
+      - LOCAL_RANK=0
+    volumes:
+      - ./data:/app/data
+      - ./checkpoints:/app/checkpoints
+      - ./ray_results:/app/ray_results
+    ports:
+      - "4040:4040"  # Spark UI
+      - "8265:8265"  # Ray Dashboard
+    networks:
+      - distributed-ml-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Development environment with Jupyter
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    image: distributed-ml-dev:latest
+    container_name: distributed-ml-dev
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - .:/app
+      - ./data:/app/data
+      - ./checkpoints:/app/checkpoints
+    ports:
+      - "8888:8888"  # Jupyter
+      - "4040:4040"  # Spark UI
+      - "8265:8265"  # Ray Dashboard
+    networks:
+      - distributed-ml-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Testing service
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: testing
+    image: distributed-ml-test:latest
+    container_name: distributed-ml-test
+    volumes:
+      - ./test-results:/app/htmlcov
+    networks:
+      - distributed-ml-network
+
+  # Spark master (for cluster mode)
+  spark-master:
+    image: bitnami/spark:3.4
+    container_name: spark-master
+    environment:
+      - SPARK_MODE=master
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=no
+    ports:
+      - "7077:7077"  # Spark master port
+      - "8080:8080"  # Spark master UI
+    networks:
+      - distributed-ml-network
+
+  # Spark worker (for cluster mode)
+  spark-worker:
+    image: bitnami/spark:3.4
+    container_name: spark-worker
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_MEMORY=4G
+      - SPARK_WORKER_CORES=4
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+    depends_on:
+      - spark-master
+    networks:
+      - distributed-ml-network
+
+  # Ray head node (for distributed HPO)
+  ray-head:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    container_name: ray-head
+    command: ["ray", "start", "--head", "--port=6379", "--dashboard-host=0.0.0.0", "--block"]
+    environment:
+      - RAY_ADDRESS=auto
+    ports:
+      - "6379:6379"
+      - "8265:8265"  # Ray Dashboard
+    networks:
+      - distributed-ml-network
+
+  # Ray worker (for distributed HPO)
+  ray-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    command: ["ray", "start", "--address=ray-head:6379", "--block"]
+    environment:
+      - RAY_ADDRESS=ray-head:6379
+    depends_on:
+      - ray-head
+    networks:
+      - distributed-ml-network
+    deploy:
+      replicas: 2
+
+networks:
+  distributed-ml-network:
+    driver: bridge
+
+volumes:
+  data:
+  checkpoints:
+  ray_results:

@@ -1,0 +1,33 @@
+# DDP Configuration
+distributed:
+  backend: "nccl"  # NCCL for NVIDIA GPUs, gloo for CPU
+  init_method: "env://"
+  world_size: 1  # Number of processes (GPUs)
+
+training:
+  batch_size: 256
+  num_workers: 4
+  pin_memory: true
+  persistent_workers: true
+
+  # Learning rate scaling
+  base_lr: 0.001
+  scale_lr_with_world_size: true
+
+  # Gradient accumulation
+  accumulation_steps: 1
+
+  # Mixed precision
+  use_amp: true
+  grad_scaler_enabled: true
+
+  # Checkpointing
+  checkpoint_freq: 10
+  max_checkpoints: 5
+
+model:
+  input_dim: 784
+  hidden_dim: 256
+  output_dim: 10
+  dropout: 0.1
+  num_layers: 3

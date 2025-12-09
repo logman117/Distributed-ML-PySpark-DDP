@@ -1,0 +1,36 @@
+# PySpark Configuration
+spark:
+  app_name: "DistributedML"
+  master: "local[*]"  # Use all available cores
+
+  driver:
+    memory: "16g"
+    cores: 24
+
+  executor:
+    memory: "8g"
+    cores: 4
+    instances: 4
+
+  sql:
+    shuffle_partitions: 200
+    adaptive_enabled: true
+
+processing:
+  default_format: "parquet"
+  compression: "snappy"
+
+  # Feature engineering
+  log_transform_cols: []
+  categorical_cols: []
+  numerical_cols: []
+
+  # Preprocessing
+  missing_value_strategy: "mean"  # mean, median, mode, drop
+  outlier_method: "iqr"  # iqr, zscore, none
+  outlier_threshold: 1.5
+
+  # Splitting
+  train_ratio: 0.8
+  stratify: true
+  random_seed: 42
