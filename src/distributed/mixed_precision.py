@@ -9,7 +9,7 @@ from typing import Optional, Tuple
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-from torch.cuda.amp import autocast, GradScaler
+from torch.amp import autocast, GradScaler
 
 from .ddp_trainer import DDPTrainer
 
@@ -49,8 +49,9 @@ class MixedPrecisionDDP(DDPTrainer):
         # Check if CUDA is available for AMP
         self.use_amp = torch.cuda.is_available()
 
-        # Initialize GradScaler
+        # Initialize GradScaler with device type
         self.scaler = GradScaler(
+            'cuda' if self.use_amp else 'cpu',
             init_scale=init_scale,
             growth_factor=growth_factor,
             backoff_factor=backoff_factor,
@@ -90,7 +91,7 @@ class MixedPrecisionDDP(DDPTrainer):
         x = x.to(self.device)
         target = target.to(self.device)
 
-        with autocast(enabled=self.use_amp):
+        with autocast('cuda', enabled=self.use_amp):
             output = self.model(x)
             loss = criterion(output, target)
 
@@ -120,7 +121,7 @@ class MixedPrecisionDDP(DDPTrainer):
 
         optimizer.zero_grad()
 
-        with autocast(enabled=self.use_amp):
+        with autocast('cuda', enabled=self.use_amp):
             output = self.model(x)
             loss = criterion(output, target)
 
@@ -159,7 +160,7 @@ class MixedPrecisionDDP(DDPTrainer):
 
         optimizer.zero_grad()
 
-        with autocast(enabled=self.use_amp):
+        with autocast('cuda', enabled=self.use_amp):
             output = self.model(x)
             loss = criterion(output, target)
 
@@ -207,7 +208,7 @@ class MixedPrecisionDDP(DDPTrainer):
             optimizer.zero_grad()
 
             # Forward with autocast
-            with autocast(enabled=self.use_amp):
+            with autocast('cuda', enabled=self.use_amp):
                 output = self.model(data)
                 loss = criterion(output, target)
 
@@ -259,7 +260,7 @@ class MixedPrecisionDDP(DDPTrainer):
                 data = data.to(self.device)
                 target = target.to(self.device)
 
-                with autocast(enabled=self.use_amp):
+                with autocast('cuda', enabled=self.use_amp):
                     output = self.model(data)
                     loss = criterion(output, target)
 

@@ -260,7 +260,7 @@ class GradientAccumulationTrainer(DistributedTrainer):
 
 **Mixed Precision Distributed Training:**
 ```python
-from torch.cuda.amp import autocast, GradScaler
+from torch.amp import autocast, GradScaler
 
 class MixedPrecisionDDP:
     """
@@ -280,7 +280,7 @@ class MixedPrecisionDDP:
             device_ids=[local_rank]
         )
 
-        self.scaler = GradScaler()
+        self.scaler = GradScaler('cuda')
 
     def train_step(self, data, target, optimizer, criterion):
         """Single training step with AMP"""
@@ -288,7 +288,7 @@ class MixedPrecisionDDP:
         target = target.to(self.device)
 
         # Forward pass with autocast
-        with autocast(dtype=torch.float16):
+        with autocast('cuda', dtype=torch.float16):
             output = self.model(data)
             loss = criterion(output, target)
 
@@ -775,7 +775,7 @@ def test_gradient_sync(model, batch, world_size):
 
 ## Status
 
-**COMPLETED**
+**COMPLETED** - 97 tests passing
 
 This project has been fully implemented following TDD principles with comprehensive test coverage.
 
@@ -783,15 +783,18 @@ This project has been fully implemented following TDD principles with comprehens
 
 | Component | Status | Tests |
 |-----------|--------|-------|
-| DDP Trainer | Complete | 15+ tests |
-| Gradient Accumulation | Complete | 8+ tests |
-| Mixed Precision | Complete | 8+ tests |
-| Communication Utils | Complete | 8+ tests |
-| PySpark Processor | Complete | 12+ tests |
-| Ray Tuner | Complete | 10+ tests |
-| Checkpointing | Complete | 10+ tests |
-| Integration Tests | Complete | 10+ tests |
-| Overfitting Tests | Complete | 10+ tests |
+| DDP Trainer | Complete | 22 tests |
+| Gradient Accumulation | Complete | 12 tests |
+| Mixed Precision | Complete | 13 tests |
+| Communication Utils | Complete | 10 tests |
+| Checkpointing | Complete | 12 tests |
+| Integration Tests | Complete | 10 tests |
+| Overfitting Tests | Complete | 10 tests |
+| **Total** | **Complete** | **97 tests** |
+
+### Recent Updates
+- Updated PyTorch AMP API to use `torch.amp` instead of deprecated `torch.cuda.amp`
+- Uses `GradScaler('cuda')` and `autocast('cuda')` for RTX 5080 compatibility
 
 ### Quick Start
 

@@ -8,7 +8,7 @@ from typing import Optional, Callable, Any
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-from torch.cuda.amp import autocast, GradScaler
+from torch.amp import autocast, GradScaler
 
 from .ddp_trainer import DDPTrainer
 
@@ -223,7 +223,7 @@ class GradientAccumulationDDP(DDPTrainer):
 
         # Initialize scaler if needed
         if self._scaler is None:
-            self._scaler = GradScaler(enabled=torch.cuda.is_available())
+            self._scaler = GradScaler('cuda', enabled=torch.cuda.is_available())
 
         optimizer.zero_grad()
 
@@ -232,7 +232,7 @@ class GradientAccumulationDDP(DDPTrainer):
             target = target.to(self.device)
 
             # Forward pass with autocast
-            with autocast(enabled=torch.cuda.is_available()):
+            with autocast('cuda', enabled=torch.cuda.is_available()):
                 output = self.model(data)
                 loss = criterion(output, target)
                 loss = loss / self.accumulation_steps
