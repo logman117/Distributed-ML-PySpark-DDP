@@ -23,7 +23,7 @@ Implements Bayesian optimization for distributed systems:
 - Resource allocation optimization
 
 ### Hardware Optimization
-Leverages RTX 5080 (multiple GPUs) and Intel Core Ultra 9 285K:
+Leverages RTX 5090 FE and Intel Core Ultra 9 285K:
 - Multi-GPU distributed training with DDP
 - PySpark for distributed data processing
 - GPU-accelerated Spark with RAPIDS
@@ -46,8 +46,8 @@ This project implements distributed machine learning at two levels: (1) Distribu
 
 ## Hardware Optimization
 
-### GPU: Multiple NVIDIA RTX 5080s
-**Specifications (per GPU):** 10,752 CUDA cores | 16GB GDDR7 | Blackwell Architecture
+### GPU: NVIDIA RTX 5090 FE
+**Specifications:** 21,760 CUDA cores | 32GB GDDR7 | Blackwell Architecture
 
 **PyTorch Distributed Data Parallel:**
 ```python
@@ -60,7 +60,7 @@ from torch.utils.data.distributed import DistributedSampler
 class DistributedTrainer:
     """
     Multi-GPU training with PyTorch DDP
-    Optimized for multiple RTX 5080 GPUs
+    Optimized for RTX 5090 FE GPU
     """
     def __init__(self, model, local_rank, world_size):
         self.local_rank = local_rank
@@ -265,7 +265,7 @@ from torch.amp import autocast, GradScaler
 class MixedPrecisionDDP:
     """
     DDP with automatic mixed precision
-    2x speedup on RTX 5080 Tensor Cores
+    2x speedup on RTX 5090 FE Tensor Cores
     """
     def __init__(self, model, local_rank, world_size):
         self.local_rank = local_rank
@@ -552,49 +552,60 @@ class HorovodTrainer:
 ## Project Structure
 
 ```
-21_distributed_ml/
+distributed_ml/
+├── .gitignore
+├── LICENSE
 ├── README.md
 ├── requirements.txt
-├── setup.py
+├── pytest.ini
+├── main.py
+├── Dockerfile
+├── docker-compose.yml
+├── configs/
+│   ├── ddp_config.yaml
+│   ├── ray_config.yaml
+│   └── spark_config.yaml
+├── scripts/
+│   ├── launch_ddp.py            # DDP launch script
+│   └── run_tuning.py            # Ray Tune launcher
 ├── src/
 │   ├── __init__.py
-│   ├── distributed/
-│   │   ├── __init__.py
-│   │   ├── ddp_trainer.py       # PyTorch DDP
-│   │   ├── horovod_trainer.py   # Horovod
-│   │   └── ray_trainer.py       # Ray integration
 │   ├── data/
 │   │   ├── __init__.py
-│   │   ├── spark_processor.py   # PySpark processing
-│   │   ├── distributed_loader.py # Data loading
-│   │   └── partitioning.py      # Data partitioning
+│   │   ├── distributed_dataset.py # Dataset implementations
+│   │   ├── partitioning.py      # Data partitioning strategies
+│   │   └── spark_processor.py   # PySpark processing
+│   ├── distributed/
+│   │   ├── __init__.py
+│   │   ├── communication.py     # Inter-GPU communication
+│   │   ├── ddp_trainer.py       # PyTorch DDP trainer
+│   │   ├── gradient_accumulation.py # Gradient accumulation
+│   │   └── mixed_precision.py   # Mixed precision training
 │   ├── models/
 │   │   ├── __init__.py
-│   │   ├── architectures.py     # Model definitions
-│   │   └── distributed_models.py # DDP-wrapped models
+│   │   └── architectures.py     # Model definitions
+│   ├── monitoring/
+│   │   ├── __init__.py
+│   │   └── metrics.py           # Training metrics & monitoring
 │   ├── training/
 │   │   ├── __init__.py
-│   │   ├── trainer.py           # Training loops
-│   │   └── checkpointing.py     # Distributed checkpoints
-│   └── utils/
+│   │   ├── checkpointing.py     # Distributed checkpoints
+│   │   └── trainer.py           # Training loops
+│   └── tuning/
 │       ├── __init__.py
-│       ├── communication.py     # Inter-GPU communication
-│       └── monitoring.py        # Training monitoring
-├── tests/
-│   ├── __init__.py
-│   ├── test_ddp.py
-│   ├── test_spark.py
-│   └── test_distributed.py
-├── notebooks/
-│   ├── 01_spark_processing.ipynb
-│   ├── 02_multi_gpu_training.ipynb
-│   └── 03_scaling_analysis.ipynb
-├── scripts/
-│   ├── launch_ddp.sh
-│   └── launch_horovod.sh
-└── configs/
-    ├── distributed_config.yaml
-    └── spark_config.yaml
+│       └── ray_tuner.py         # Ray Tune hyperparameter optimization
+└── tests/
+    ├── __init__.py
+    ├── conftest.py
+    ├── test_checkpointing.py
+    ├── test_communication.py
+    ├── test_ddp_trainer.py
+    ├── test_gradient_accumulation.py
+    ├── test_integration.py
+    ├── test_mixed_precision.py
+    ├── test_overfitting.py
+    ├── test_ray_tuner.py
+    └── test_spark_processor.py
 ```
 
 ## Getting Started
@@ -673,7 +684,7 @@ pytest tests/test_spark.py -v
 | Data Processing | 1B rows in < 10 min | PySpark distributed processing |
 | GPU Utilization | > 90% per GPU | Efficient data loading + NCCL |
 | Communication Overhead | < 10% | NCCL backend optimization |
-| Throughput | 10,000 samples/sec | 4x RTX 5080 + Ultra 9 data loading |
+| Throughput | 10,000 samples/sec | RTX 5090 FE + Ultra 9 data loading |
 | Memory Efficiency | 60GB effective | 4x 16GB GPUs with model sharding |
 | Fault Tolerance | Auto-recovery | Checkpointing + replication |
 | Scaling Efficiency | 95% @ 4 GPUs | Optimized gradient synchronization |
@@ -775,7 +786,7 @@ def test_gradient_sync(model, batch, world_size):
 
 ## Status
 
-**COMPLETED** - 97 tests passing
+**COMPLETED** - 98 tests (97 passed, 1 skipped)
 
 This project has been fully implemented following TDD principles with comprehensive test coverage.
 
@@ -783,18 +794,18 @@ This project has been fully implemented following TDD principles with comprehens
 
 | Component | Status | Tests |
 |-----------|--------|-------|
-| DDP Trainer | Complete | 22 tests |
-| Gradient Accumulation | Complete | 12 tests |
+| DDP Trainer | Complete | 21 tests |
+| Communication Utils | Complete | 21 tests |
 | Mixed Precision | Complete | 13 tests |
-| Communication Utils | Complete | 10 tests |
+| Gradient Accumulation | Complete | 12 tests |
 | Checkpointing | Complete | 12 tests |
 | Integration Tests | Complete | 10 tests |
-| Overfitting Tests | Complete | 10 tests |
-| **Total** | **Complete** | **97 tests** |
+| Overfitting Tests | Complete | 9 tests |
+| **Total** | **Complete** | **98 tests** |
 
 ### Recent Updates
 - Updated PyTorch AMP API to use `torch.amp` instead of deprecated `torch.cuda.amp`
-- Uses `GradScaler('cuda')` and `autocast('cuda')` for RTX 5080 compatibility
+- Uses `GradScaler('cuda')` and `autocast('cuda')` for RTX 5090 FE compatibility
 
 ### Quick Start
 

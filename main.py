@@ -430,7 +430,7 @@ Examples:
 
     print("\n" + "=" * 60)
     print(" Distributed Machine Learning System")
-    print(" Project 21 - Capstone Project")
+    print(" PySpark + PyTorch DDP")
     print("=" * 60)
 
     if args.mode == 'spark-demo':
